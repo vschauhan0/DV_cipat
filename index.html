@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Advanced Titanic Dashboard</title>
+
+    <script src="https://www.gstatic.com/charts/loader.js"></script>
+    <script src="https://canvasjs.com/assets/script/canvasjs.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f5f6fa;
+            margin: 0;
+            transition: 0.3s;
+        }
+
+        .dark {
+            background: #1e272e;
+            color: white;
+        }
+
+        h1 {
+            text-align: center;
+            background: #273c75;
+            color: white;
+            padding: 15px;
+        }
+
+        .controls {
+            text-align: center;
+            margin: 15px;
+        }
+
+        select, button {
+            padding: 8px;
+            margin: 5px;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 20px;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+            height: 350px;
+        }
+
+        .dark .card {
+            background: #2f3640;
+            color: white;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<h1> Titanic Smart Dashboard</h1>
+
+<div class="controls">
+    <button onclick="showCharts('google')">Google Charts</button>
+    <button onclick="showCharts('canvas')">CanvasJS</button>
+    <button onclick="showCharts('d3')">D3.js</button>
+
+    <br>
+
+    Gender:
+    <select id="genderFilter">
+        <option value="all">All</option>
+        <option value="male">Male</option>
+        <option value="female">Female</option>
+    </select>
+
+    Class:
+    <select id="classFilter">
+        <option value="all">All</option>
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+    </select>
+
+    <button onclick="toggleDark()">🌙 Dark Mode</button>
+</div>
+
+<!-- Containers -->
+<div id="googleCharts" class="container"></div>
+<div id="canvasCharts" class="container hidden"></div>
+<div id="d3Charts" class="container hidden"></div>
+
+<script>
+
+let originalData;
+
+function showCharts(type){
+    document.getElementById("googleCharts").classList.add("hidden");
+    document.getElementById("canvasCharts").classList.add("hidden");
+    document.getElementById("d3Charts").classList.add("hidden");
+
+    document.getElementById(type+"Charts").classList.remove("hidden");
+    renderCharts();
+}
+
+function toggleDark(){
+    document.body.classList.toggle("dark");
+}
+
+google.charts.load('current', {'packages':['corechart']});
+
+d3.csv("Cleaned_data.csv").then(function(data){
+
+    data.forEach(d=>{
+        d.Age=+d.Age;
+        d.Fare=+d.Fare;
+        d.Survived=+d.Survived;
+        d.Pclass=+d.Pclass;
+    });
+
+    originalData = data;
+
+    document.getElementById("genderFilter").onchange = renderCharts;
+    document.getElementById("classFilter").onchange = renderCharts;
+
+    renderCharts();
+});
+
+function getFilteredData(){
+    let gender = document.getElementById("genderFilter").value;
+    let pclass = document.getElementById("classFilter").value;
+
+    return originalData.filter(d=>{
+        return (gender==="all" || d.Sex===gender) &&
+               (pclass==="all" || d.Pclass==pclass);
+    });
+}
+
+function renderCharts(){
+
+    let data = getFilteredData();
+
+    drawGoogle(data);
+    drawCanvas(data);
+    drawD3(data);
+}
+
+/* ================= GOOGLE ================= */
+function drawGoogle(data){
+
+    document.getElementById("googleCharts").innerHTML = `
+        <div class="card" style='height: 200px;'><div id="g1"></div></div>
+        <div class="card" style='height: 200px;'><div id="g2"></div></div>
+        <div class="card" style='height: 200px;'><div id="g3"></div></div>
+        <div class="card" style='height: 200px;'><div id="g4"></div></div>
+    `;
+
+    google.charts.setOnLoadCallback(()=>{
+
+        let survived = data.filter(d=>d.Survived==1).length;
+        let dead = data.length - survived;
+
+        new google.visualization.PieChart(g1)
+            .draw(google.visualization.arrayToDataTable([
+                ['Status','Count'],['Survived',survived],['Dead',dead]
+            ]), {title:"Survival Rate"});
+
+        let male = data.filter(d=>d.Sex=="male").length;
+        let female = data.filter(d=>d.Sex=="female").length;
+
+        new google.visualization.BarChart(g2)
+            .draw(google.visualization.arrayToDataTable([
+                ['Gender','Count'],['Male',male],['Female',female]
+            ]), {title:"Gender Distribution"});
+
+        let classData = [
+            ['Class','Count'],
+            ['1',data.filter(d=>d.Pclass==1).length],
+            ['2',data.filter(d=>d.Pclass==2).length],
+            ['3',data.filter(d=>d.Pclass==3).length]
+        ];
+
+        new google.visualization.ColumnChart(g3)
+            .draw(google.visualization.arrayToDataTable(classData),
+            {title:"Class Distribution"});
+
+        let ageData = [['Index','Age']];
+        data.slice(0,50).forEach((d,i)=>ageData.push([i,d.Age]));
+
+        new google.visualization.LineChart(g4)
+            .draw(google.visualization.arrayToDataTable(ageData),
+            {title:"Age Trend"});
+    });
+}
+
+/* ================= CANVAS ================= */
+function drawCanvas(data){
+
+    document.getElementById("canvasCharts").innerHTML = `
+        <div class="card" style='height: 400px;'><div id="c1"></div></div>
+        <div class="card" style='height: 400px;'><div id="c2"></div></div>
+        <div class="card" style='height: 400px;'><div id="c3"></div></div>
+        <div class="card" style='height: 400px;'><div id="c4"></div></div>
+    `;
+
+    setTimeout(()=>{
+
+        new CanvasJS.Chart("c1",{
+            animationEnabled:true,
+            title:{text:"Fare vs Age"},
+            axisX:{title:"Age"},
+            axisY:{title:"Fare"},
+            data:[{type:"scatter",dataPoints:data.slice(0,100).map(d=>({x:d.Age,y:d.Fare}))}]
+        }).render();
+
+        new CanvasJS.Chart("c2",{
+            animationEnabled:true,
+            title:{text:"Age Distribution"},
+            data:[{type:"column",dataPoints:data.slice(0,50).map((d,i)=>({x:i,y:d.Age}))}]
+        }).render();
+
+        new CanvasJS.Chart("c3",{
+            animationEnabled:true,
+            title:{text:"Survival by Class"},
+            data:[{
+                type:"bar",
+                dataPoints:[
+                    {label:"1st",y:data.filter(d=>d.Pclass==1 && d.Survived==1).length},
+                    {label:"2nd",y:data.filter(d=>d.Pclass==2 && d.Survived==1).length},
+                    {label:"3rd",y:data.filter(d=>d.Pclass==3 && d.Survived==1).length}
+                ]
+            }]
+        }).render();
+
+        new CanvasJS.Chart("c4",{
+            animationEnabled:true,
+            title:{text:"Fare Trend"},
+            data:[{type:"line",dataPoints:data.slice(0,50).map((d,i)=>({x:i,y:d.Fare}))}]
+        }).render();
+
+    },200);
+}
+
+/* ================= D3 ================= */
+function drawD3(data){
+
+    d3Charts.innerHTML = `
+        <div class="card"><svg id="d1"></svg></div>
+        <div class="card"><svg id="d2"></svg></div>
+        <div class="card"><svg id="d3"></svg></div>
+        <div class="card"><svg id="d4"></svg></div>
+    `;
+
+    let width=400, height=300, margin=40;
+
+    /* Histogram */
+    let svg1=d3.select("#d1").attr("width",width).attr("height",height);
+
+    let ages=data.map(d=>d.Age).filter(d=>d);
+
+    let x=d3.scaleLinear().domain([0,d3.max(ages)]).range([margin,width-margin]);
+    let bins=d3.histogram().domain(x.domain())(ages);
+    let y=d3.scaleLinear().domain([0,d3.max(bins,d=>d.length)]).range([height-margin,margin]);
+
+    svg1.selectAll("rect")
+        .data(bins).enter().append("rect")
+        .attr("x",d=>x(d.x0))
+        .attr("y",d=>y(d.length))
+        .attr("width",d=>x(d.x1)-x(d.x0)-2)
+        .attr("height",d=>height-margin-y(d.length))
+        .attr("fill","steelblue");
+
+    svg1.append("g").attr("transform",`translate(0,${height-margin})`).call(d3.axisBottom(x));
+    svg1.append("g").attr("transform",`translate(${margin},0)`).call(d3.axisLeft(y));
+    svg1.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Age Distribution");
+
+    /* Bar */
+    let svg2=d3.select("#d2").attr("width",width).attr("height",height);
+
+    let classData=d3.rollup(data,v=>v.length,d=>d.Pclass);
+    let bar=Array.from(classData,([k,v])=>({k,v}));
+
+    let xb=d3.scaleBand().domain(bar.map(d=>d.k)).range([margin,width-margin]).padding(0.2);
+    let yb=d3.scaleLinear().domain([0,d3.max(bar,d=>d.v)]).range([height-margin,margin]);
+
+    svg2.selectAll("rect").data(bar).enter().append("rect")
+        .attr("x",d=>xb(d.k))
+        .attr("y",d=>yb(d.v))
+        .attr("width",xb.bandwidth())
+        .attr("height",d=>height-margin-yb(d.v))
+        .attr("fill","orange");
+
+    svg2.append("g").attr("transform",`translate(0,${height-margin})`).call(d3.axisBottom(xb));
+    svg2.append("g").attr("transform",`translate(${margin},0)`).call(d3.axisLeft(yb));
+    svg2.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Class Distribution");
+
+    /* Scatter */
+    let svg3=d3.select("#d3").attr("width",width).attr("height",height);
+
+    let x3=d3.scaleLinear().domain([0,d3.max(data,d=>d.Age)]).range([margin,width-margin]);
+    let y3=d3.scaleLinear().domain([0,d3.max(data,d=>d.Fare)]).range([height-margin,margin]);
+
+    svg3.selectAll("circle").data(data.slice(0,100)).enter().append("circle")
+        .attr("cx",d=>x3(d.Age))
+        .attr("cy",d=>y3(d.Fare))
+        .attr("r",3)
+        .attr("fill","green");
+
+    svg3.append("g").attr("transform",`translate(0,${height-margin})`).call(d3.axisBottom(x3));
+    svg3.append("g").attr("transform",`translate(${margin},0)`).call(d3.axisLeft(y3));
+    svg3.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Fare vs Age");
+
+    /* Pie */
+    let svg4=d3.select("#d4").attr("width",width).attr("height",height);
+
+    let survived=data.filter(d=>d.Survived).length;
+    let dead=data.length-survived;
+
+    let pie=d3.pie()([survived,dead]);
+    let arc=d3.arc().innerRadius(0).outerRadius(100);
+
+    let g=svg4.append("g").attr("transform","translate(200,150)");
+
+    g.selectAll("path").data(pie).enter().append("path")
+        .attr("d",arc)
+        .attr("fill",(d,i)=>i? "red":"green");
+
+    svg4.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Survival Distribution");
+}
+
+</script>
+
+</body>
+</html>
