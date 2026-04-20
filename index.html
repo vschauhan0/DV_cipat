@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>Advanced Titanic Dashboard</title>
+    <title>Titanic Smart Dashboard</title>
 
     <script src="https://www.gstatic.com/charts/loader.js"></script>
     <script src="https://canvasjs.com/assets/script/canvasjs.min.js"></script>
@@ -12,7 +12,7 @@
             font-family: Arial;
             background: #f5f6fa;
             margin: 0;
-            transition: 0.3s;
+            overflow-x: hidden;
         }
 
         .dark {
@@ -21,34 +21,41 @@
         }
 
         h1 {
+            margin: 0;
             text-align: center;
             background: #273c75;
             color: white;
-            padding: 15px;
+            padding: 10px;
+            font-size: 18px;
         }
 
         .controls {
-            text-align: center;
-            margin: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            padding: 10px;
+            flex-wrap: wrap;
         }
 
         select, button {
-            padding: 8px;
-            margin: 5px;
+            padding: 6px;
+            font-size: 12px;
         }
 
         .container {
             display: grid;
             grid-template-columns: repeat(2, 1fr);
-            gap: 20px;
-            padding: 20px;
+            gap: 10px;
+            padding: 10px;
+            min-height: calc(100vh - 120px);
         }
 
         .card {
             background: white;
-            padding: 10px;
-            border-radius: 10px;
-            height: 350px;
+            border-radius: 8px;
+            height: 250px;
+            padding: 8px;
         }
 
         .dark .card {
@@ -64,14 +71,16 @@
 
 <body>
 
-<h1> Titanic Smart Dashboard</h1>
+<h1>Titanic Smart Dashboard</h1>
 
 <div class="controls">
-    <button onclick="showCharts('google')">Google Charts</button>
-    <button onclick="showCharts('canvas')">CanvasJS</button>
-    <button onclick="showCharts('d3')">D3.js</button>
 
-    <br>
+    Chart:
+    <select id="chartType" onchange="showCharts()">
+        <option value="google">Google Charts</option>
+        <option value="canvas">CanvasJS</option>
+        <option value="d3">D3.js</option>
+    </select>
 
     Gender:
     <select id="genderFilter">
@@ -88,10 +97,10 @@
         <option value="3">3</option>
     </select>
 
-    <button onclick="toggleDark()">🌙 Dark Mode</button>
+    <button onclick="toggleDark()">🌙 Dark</button>
+
 </div>
 
-<!-- Containers -->
 <div id="googleCharts" class="container"></div>
 <div id="canvasCharts" class="container hidden"></div>
 <div id="d3Charts" class="container hidden"></div>
@@ -100,10 +109,12 @@
 
 let originalData;
 
-function showCharts(type){
-    document.getElementById("googleCharts").classList.add("hidden");
-    document.getElementById("canvasCharts").classList.add("hidden");
-    document.getElementById("d3Charts").classList.add("hidden");
+function showCharts(){
+    let type = chartType.value;
+
+    googleCharts.classList.add("hidden");
+    canvasCharts.classList.add("hidden");
+    d3Charts.classList.add("hidden");
 
     document.getElementById(type+"Charts").classList.remove("hidden");
     renderCharts();
@@ -126,15 +137,15 @@ d3.csv("Cleaned_data.csv").then(function(data){
 
     originalData = data;
 
-    document.getElementById("genderFilter").onchange = renderCharts;
-    document.getElementById("classFilter").onchange = renderCharts;
+    genderFilter.onchange = renderCharts;
+    classFilter.onchange = renderCharts;
 
-    renderCharts();
+    showCharts();
 });
 
 function getFilteredData(){
-    let gender = document.getElementById("genderFilter").value;
-    let pclass = document.getElementById("classFilter").value;
+    let gender = genderFilter.value;
+    let pclass = classFilter.value;
 
     return originalData.filter(d=>{
         return (gender==="all" || d.Sex===gender) &&
@@ -143,22 +154,20 @@ function getFilteredData(){
 }
 
 function renderCharts(){
-
     let data = getFilteredData();
-
     drawGoogle(data);
     drawCanvas(data);
     drawD3(data);
 }
 
-/* ================= GOOGLE ================= */
+/* GOOGLE */
 function drawGoogle(data){
 
-    document.getElementById("googleCharts").innerHTML = `
-        <div class="card" style='height: 200px;'><div id="g1"></div></div>
-        <div class="card" style='height: 200px;'><div id="g2"></div></div>
-        <div class="card" style='height: 200px;'><div id="g3"></div></div>
-        <div class="card" style='height: 200px;'><div id="g4"></div></div>
+    googleCharts.innerHTML = `
+        <div class="card"><div id="g1"></div></div>
+        <div class="card"><div id="g2"></div></div>
+        <div class="card"><div id="g3"></div></div>
+        <div class="card"><div id="g4"></div></div>
     `;
 
     google.charts.setOnLoadCallback(()=>{
@@ -169,7 +178,7 @@ function drawGoogle(data){
         new google.visualization.PieChart(g1)
             .draw(google.visualization.arrayToDataTable([
                 ['Status','Count'],['Survived',survived],['Dead',dead]
-            ]), {title:"Survival Rate"});
+            ]), {title:"Survival", height:260});
 
         let male = data.filter(d=>d.Sex=="male").length;
         let female = data.filter(d=>d.Sex=="female").length;
@@ -177,7 +186,12 @@ function drawGoogle(data){
         new google.visualization.BarChart(g2)
             .draw(google.visualization.arrayToDataTable([
                 ['Gender','Count'],['Male',male],['Female',female]
-            ]), {title:"Gender Distribution"});
+            ]), {
+                title:"Gender",
+                height:260,
+                hAxis:{title:"Count"},
+                vAxis:{title:"Gender"}
+            });
 
         let classData = [
             ['Class','Count'],
@@ -188,46 +202,60 @@ function drawGoogle(data){
 
         new google.visualization.ColumnChart(g3)
             .draw(google.visualization.arrayToDataTable(classData),
-            {title:"Class Distribution"});
+            {
+                title:"Class",
+                height:260,
+                hAxis:{title:"Class"},
+                vAxis:{title:"Passengers"}
+            });
 
         let ageData = [['Index','Age']];
-        data.slice(0,50).forEach((d,i)=>ageData.push([i,d.Age]));
+        data.slice(0,40).forEach((d,i)=>ageData.push([i,d.Age]));
 
         new google.visualization.LineChart(g4)
             .draw(google.visualization.arrayToDataTable(ageData),
-            {title:"Age Trend"});
+            {
+                title:"Age",
+                height:260,
+                hAxis:{title:"Index"},
+                vAxis:{title:"Age"}
+            });
     });
 }
 
-/* ================= CANVAS ================= */
+/* CANVAS */
 function drawCanvas(data){
 
-    document.getElementById("canvasCharts").innerHTML = `
-        <div class="card" style='height: 400px;'><div id="c1"></div></div>
-        <div class="card" style='height: 400px;'><div id="c2"></div></div>
-        <div class="card" style='height: 400px;'><div id="c3"></div></div>
-        <div class="card" style='height: 400px;'><div id="c4"></div></div>
+    canvasCharts.innerHTML = `
+        <div class="card"><div id="c1"></div></div>
+        <div class="card"><div id="c2"></div></div>
+        <div class="card"><div id="c3"></div></div>
+        <div class="card"><div id="c4"></div></div>
     `;
 
     setTimeout(()=>{
 
         new CanvasJS.Chart("c1",{
-            animationEnabled:true,
+            height:280,
             title:{text:"Fare vs Age"},
             axisX:{title:"Age"},
             axisY:{title:"Fare"},
-            data:[{type:"scatter",dataPoints:data.slice(0,100).map(d=>({x:d.Age,y:d.Fare}))}]
+            data:[{type:"scatter",dataPoints:data.slice(0,80).map(d=>({x:d.Age,y:d.Fare}))}]
         }).render();
 
         new CanvasJS.Chart("c2",{
-            animationEnabled:true,
-            title:{text:"Age Distribution"},
-            data:[{type:"column",dataPoints:data.slice(0,50).map((d,i)=>({x:i,y:d.Age}))}]
+            height:280,
+            title:{text:"Age"},
+            axisX:{title:"Index"},
+            axisY:{title:"Age"},
+            data:[{type:"column",dataPoints:data.slice(0,40).map((d,i)=>({x:i,y:d.Age}))}]
         }).render();
 
         new CanvasJS.Chart("c3",{
-            animationEnabled:true,
+            height:280,
             title:{text:"Survival by Class"},
+            axisX:{title:"Class"},
+            axisY:{title:"Survived"},
             data:[{
                 type:"bar",
                 dataPoints:[
@@ -239,15 +267,17 @@ function drawCanvas(data){
         }).render();
 
         new CanvasJS.Chart("c4",{
-            animationEnabled:true,
-            title:{text:"Fare Trend"},
-            data:[{type:"line",dataPoints:data.slice(0,50).map((d,i)=>({x:i,y:d.Fare}))}]
+            height:280,
+            title:{text:"Fare"},
+            axisX:{title:"Index"},
+            axisY:{title:"Fare"},
+            data:[{type:"line",dataPoints:data.slice(0,40).map((d,i)=>({x:i,y:d.Fare}))}]
         }).render();
 
     },200);
 }
 
-/* ================= D3 ================= */
+/* D3 */
 function drawD3(data){
 
     d3Charts.innerHTML = `
@@ -257,13 +287,11 @@ function drawD3(data){
         <div class="card"><svg id="d4"></svg></div>
     `;
 
-    let width=400, height=300, margin=40;
+    let width=350, height=260, margin=40;
 
-    /* Histogram */
     let svg1=d3.select("#d1").attr("width",width).attr("height",height);
 
     let ages=data.map(d=>d.Age).filter(d=>d);
-
     let x=d3.scaleLinear().domain([0,d3.max(ages)]).range([margin,width-margin]);
     let bins=d3.histogram().domain(x.domain())(ages);
     let y=d3.scaleLinear().domain([0,d3.max(bins,d=>d.length)]).range([height-margin,margin]);
@@ -278,9 +306,9 @@ function drawD3(data){
 
     svg1.append("g").attr("transform",`translate(0,${height-margin})`).call(d3.axisBottom(x));
     svg1.append("g").attr("transform",`translate(${margin},0)`).call(d3.axisLeft(y));
-    svg1.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Age Distribution");
 
-    /* Bar */
+    svg1.append("text").attr("x",175).attr("y",20).attr("text-anchor","middle").text("Age Distribution");
+
     let svg2=d3.select("#d2").attr("width",width).attr("height",height);
 
     let classData=d3.rollup(data,v=>v.length,d=>d.Pclass);
@@ -298,15 +326,15 @@ function drawD3(data){
 
     svg2.append("g").attr("transform",`translate(0,${height-margin})`).call(d3.axisBottom(xb));
     svg2.append("g").attr("transform",`translate(${margin},0)`).call(d3.axisLeft(yb));
-    svg2.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Class Distribution");
 
-    /* Scatter */
+    svg2.append("text").attr("x",175).attr("y",20).attr("text-anchor","middle").text("Class Distribution");
+
     let svg3=d3.select("#d3").attr("width",width).attr("height",height);
 
     let x3=d3.scaleLinear().domain([0,d3.max(data,d=>d.Age)]).range([margin,width-margin]);
     let y3=d3.scaleLinear().domain([0,d3.max(data,d=>d.Fare)]).range([height-margin,margin]);
 
-    svg3.selectAll("circle").data(data.slice(0,100)).enter().append("circle")
+    svg3.selectAll("circle").data(data.slice(0,80)).enter().append("circle")
         .attr("cx",d=>x3(d.Age))
         .attr("cy",d=>y3(d.Fare))
         .attr("r",3)
@@ -314,24 +342,24 @@ function drawD3(data){
 
     svg3.append("g").attr("transform",`translate(0,${height-margin})`).call(d3.axisBottom(x3));
     svg3.append("g").attr("transform",`translate(${margin},0)`).call(d3.axisLeft(y3));
-    svg3.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Fare vs Age");
 
-    /* Pie */
+    svg3.append("text").attr("x",175).attr("y",20).attr("text-anchor","middle").text("Fare vs Age");
+
     let svg4=d3.select("#d4").attr("width",width).attr("height",height);
 
     let survived=data.filter(d=>d.Survived).length;
     let dead=data.length-survived;
 
     let pie=d3.pie()([survived,dead]);
-    let arc=d3.arc().innerRadius(0).outerRadius(100);
+    let arc=d3.arc().innerRadius(0).outerRadius(90);
 
-    let g=svg4.append("g").attr("transform","translate(200,150)");
+    let g=svg4.append("g").attr("transform","translate(175,130)");
 
     g.selectAll("path").data(pie).enter().append("path")
         .attr("d",arc)
         .attr("fill",(d,i)=>i? "red":"green");
 
-    svg4.append("text").attr("x",200).attr("y",20).attr("text-anchor","middle").text("Survival Distribution");
+    svg4.append("text").attr("x",175).attr("y",20).attr("text-anchor","middle").text("Survival");
 }
 
 </script>
